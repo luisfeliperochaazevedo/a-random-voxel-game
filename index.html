@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>A Random Voxel game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- WebGL Canvas (renders both live menu backdrop & active gameplay) -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Underwater screen tint -->
+  <div id="underwater-overlay" class="hidden"></div>
+
+  <!-- Damage / flash overlay -->
+  <div id="damage-overlay" class="hidden"></div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container"></div>
+
+  <!-- ==================== MAIN MENU ==================== -->
+  <div id="screen-menu" class="screen active">
+    <div class="menu-backdrop-vignette"></div>
+    <div class="menu-container">
+      <div class="title-block">
+        <div class="title-badge" data-i18n="menu.badge">SANDBOX VOXEL 8×8</div>
+        <h1 class="game-title">A Random Voxel game</h1>
+        <p class="game-subtitle" data-i18n="menu.subtitle">Explore 4 biomas, construa com escadas, lajes e física real direto no navegador.</p>
+      </div>
+
+      <div class="menu-buttons">
+        <button id="btn-quick-play" class="btn btn-primary btn-lg">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span data-i18n="menu.quickPlay">Jogar Agora</span>
+        </button>
+        <button id="btn-worlds" class="btn btn-secondary btn-lg">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9z"/></svg>
+          <span data-i18n="menu.worlds">Meus Mundos</span>
+        </button>
+        <div class="menu-row">
+          <button id="btn-settings" class="btn btn-secondary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
+            <span data-i18n="menu.settings">Configurações</span>
+          </button>
+          <button id="btn-controls" class="btn btn-secondary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><rect x="2" y="6" width="20" height="12"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+            <span data-i18n="menu.controls">Controles</span>
+          </button>
+        </div>
+        <button id="btn-credits" class="btn btn-secondary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <span data-i18n="menu.credits">Créditos</span>
+        </button>
+      </div>
+
+      <div class="menu-footer">
+        <span data-i18n="menu.footer">Salvamento local automático • WebGL2 • Texturas 8×8</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== WORLDS SCREEN ==================== -->
+  <div id="screen-worlds" class="screen">
+    <div class="panel panel-lg">
+      <div class="panel-header">
+        <h2 data-i18n="worlds.title">Mundos Salvos</h2>
+        <div class="panel-header-actions">
+          <button id="btn-import-world" class="btn btn-sm btn-ghost">
+            <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+            <span data-i18n="worlds.import">Importar JSON</span>
+          </button>
+          <input type="file" id="import-world-input" accept=".json" class="hidden" />
+          <button id="btn-new-world" class="btn btn-sm btn-primary">
+            <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M12 5v14M5 12h14"/></svg>
+            <span data-i18n="worlds.create">Novo Mundo</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="worlds-list" class="worlds-list"></div>
+
+      <div class="panel-footer">
+        <button id="btn-worlds-back" class="btn btn-secondary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span data-i18n="common.back">Voltar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREATE WORLD MODAL ==================== -->
+  <div id="screen-create-world" class="screen">
+    <div class="panel panel-md">
+      <div class="panel-header">
+        <h2 data-i18n="create.title">Criar Novo Mundo</h2>
+      </div>
+
+      <form id="create-world-form" class="form-stack">
+        <div class="form-group">
+          <label for="input-world-name" data-i18n="create.name">Nome do Mundo</label>
+          <input id="input-world-name" type="text" maxlength="32" placeholder="Meu Mundo Voxel" required />
+        </div>
+
+        <div class="form-group">
+          <label for="input-world-seed" data-i18n="create.seed">Semente (Seed)</label>
+          <div class="input-with-btn">
+            <input id="input-world-seed" type="text" maxlength="24" placeholder="Aleatória" />
+            <button type="button" id="btn-random-seed" class="btn btn-sm btn-secondary" title="Gerar Seed" aria-label="Gerar Seed">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><rect x="3" y="3" width="18" height="18"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="16" cy="8" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8" cy="16" r="1" fill="currentColor"/><circle cx="16" cy="16" r="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="select-world-mode" data-i18n="create.mode">Modo de Jogo</label>
+            <select id="select-world-mode">
+              <option value="creative" data-i18n="mode.creative">Criativo (Voo + Blocos Infinitos)</option>
+              <option value="survival" data-i18n="mode.survival">Sobrevivência</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="select-world-type" data-i18n="create.terrain">Tipo de Terreno</label>
+            <select id="select-world-type">
+              <option value="normal" data-i18n="terrain.normal">4 Biomas (Infinito)</option>
+              <option value="flat" data-i18n="terrain.flat">Plano (Construção)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel-footer space-between">
+          <button type="button" id="btn-create-cancel" class="btn btn-secondary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            <span data-i18n="common.cancel">Cancelar</span>
+          </button>
+          <button type="submit" class="btn btn-primary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <span data-i18n="create.submit">Criar e Jogar</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS SCREEN ==================== -->
+  <div id="screen-settings" class="screen">
+    <div class="panel panel-md">
+      <div class="panel-header">
+        <h2 data-i18n="settings.title">Configurações</h2>
+      </div>
+
+      <div class="settings-scroll">
+        <div class="setting-section-title" data-i18n="settings.graphics">Gráficos e Desempenho</div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span data-i18n="settings.renderDist">Distância de Renderização</span>
+            <small id="val-render-dist">5 chunks</small>
+          </div>
+          <input id="opt-render-dist" type="range" min="2" max="10" step="1" />
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span data-i18n="settings.fov">Campo de Visão (FOV)</span>
+            <small id="val-fov">75°</small>
+          </div>
+          <input id="opt-fov" type="range" min="55" max="100" step="1" />
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span data-i18n="settings.pixelRatio">Escala de Resolução</span>
+            <small id="val-pixel-ratio">1.0x</small>
+          </div>
+          <input id="opt-pixel-ratio" type="range" min="0.5" max="1.5" step="0.25" />
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.ao">Oclusão Ambiental Suave (AO)</span>
+          <label class="toggle">
+            <input id="opt-ao" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.clouds">Nuvens 3D</span>
+          <label class="toggle">
+            <input id="opt-clouds" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.dayCycle">Ciclo Dia/Noite</span>
+          <label class="toggle">
+            <input id="opt-day-cycle" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.showFps">Mostrar FPS e Debug</span>
+          <label class="toggle">
+            <input id="opt-show-fps" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-section-title" data-i18n="settings.controls">Controles e Áudio</div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span data-i18n="settings.sensitivity">Sensibilidade da Câmera</span>
+            <small id="val-sensitivity">1.0x</small>
+          </div>
+          <input id="opt-sensitivity" type="range" min="0.3" max="2.5" step="0.1" />
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.invertY">Inverter Eixo Y</span>
+          <label class="toggle">
+            <input id="opt-invert-y" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.mobileControls">Controles para Celular</span>
+          <select id="opt-mobile-mode">
+            <option value="auto" data-i18n="mobile.auto">Automático</option>
+            <option value="on" data-i18n="mobile.on">Sempre Mostrar</option>
+            <option value="off" data-i18n="mobile.off">Ocultar</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span data-i18n="settings.volume">Volume do Áudio</span>
+            <small id="val-volume">70%</small>
+          </div>
+          <input id="opt-volume" type="range" min="0" max="1" step="0.05" />
+        </div>
+
+        <div class="setting-row">
+          <span data-i18n="settings.language">Idioma / Language</span>
+          <select id="opt-language">
+            <option value="pt">Português (BR)</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel-footer space-between">
+        <button id="btn-settings-reset" class="btn btn-ghost btn-sm">
+          <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span data-i18n="settings.reset">Restaurar Padrões</span>
+        </button>
+        <button id="btn-settings-back" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M5 13l4 4L19 7"/></svg>
+          <span data-i18n="common.done">Concluir</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTROLS / HELP SCREEN ==================== -->
+  <div id="screen-controls" class="screen">
+    <div class="panel panel-md">
+      <div class="panel-header">
+        <h2 data-i18n="controls.title">Controles e Guia</h2>
+      </div>
+      <div class="controls-grid">
+        <div class="control-card">
+          <h3 data-i18n="controls.desktop">Computador (Teclado e Mouse)</h3>
+          <ul>
+            <li><kbd>W A S D</kbd> <span data-i18n="controls.move">Mover</span></li>
+            <li><kbd>Espaço</kbd> <span data-i18n="controls.jump">Pular / Subir (2x = Voar no Criativo)</span></li>
+            <li><kbd>Shift</kbd> <span data-i18n="controls.crouch">Agachar / Descer Voando</span></li>
+            <li><kbd>Ctrl</kbd> <span data-i18n="controls.sprint">Correr</span></li>
+            <li><kbd>Clique Esq.</kbd> <span data-i18n="controls.break">Quebrar Bloco</span></li>
+            <li><kbd>Clique Dir.</kbd> <span data-i18n="controls.place">Colocar Bloco / Laje / Escada</span></li>
+            <li><kbd>Clique Meio / Q</kbd> <span data-i18n="controls.pick">Copiar Bloco Mirado</span></li>
+            <li><kbd>1 - 9</kbd> / <kbd>Scroll</kbd> <span data-i18n="controls.hotbar">Selecionar Slot</span></li>
+            <li><kbd>E</kbd> <span data-i18n="controls.inv">Abrir Inventário de Blocos</span></li>
+            <li><kbd>F3</kbd> <span data-i18n="controls.debug">Alternar Info Debug / Bioma</span></li>
+            <li><kbd>Esc</kbd> <span data-i18n="controls.pause">Pausar / Menu</span></li>
+          </ul>
+        </div>
+        <div class="control-card">
+          <h3 data-i18n="controls.mobileTitle">Celular / Touch</h3>
+          <ul>
+            <li>
+              <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="8" r="3"/><path d="M12 11v6M6 17h12v4H6z"/></svg>
+              <span data-i18n="controls.mStick">Analógico Esquerdo: Mover (arraste para a borda para correr)</span>
+            </li>
+            <li>
+              <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+              <span data-i18n="controls.mLook">Deslizar na Tela: Girar Câmera</span>
+            </li>
+            <li>
+              <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M14 4l6 6M17 7L5 19M4 8l4-4 12 12-4 4"/></svg>
+              <span data-i18n="controls.mActions">Botões Quebrar / Colocar: Interagir com o bloco mirado</span>
+            </li>
+            <li>
+              <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+              <span data-i18n="controls.mJump">Pular (2x toque rápido ativa/desativa Voo)</span>
+            </li>
+            <li>
+              <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+              <span data-i18n="controls.mDown">Agachar / Descer Voando</span>
+            </li>
+          </ul>
+          <h3 style="margin-top: 12px;" data-i18n="controls.tipsTitle">Dicas de Construção</h3>
+          <p class="tip-text" data-i18n="controls.tips">Mire na metade superior da lateral de um bloco para colocar lajes superiores ou escadas invertidas. Empilhe duas lajes iguais para formar um bloco inteiro!</p>
+        </div>
+      </div>
+      <div class="panel-footer">
+        <button id="btn-controls-back" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span data-i18n="common.back">Voltar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREDITS SCREEN ==================== -->
+  <div id="screen-credits" class="screen">
+    <div class="panel panel-md">
+      <div class="panel-header">
+        <h2 data-i18n="credits.title">Créditos e Agradecimentos</h2>
+      </div>
+      <div class="credits-list">
+        <div class="credits-item">
+          <h3 data-i18n="credits.audioTitle">Efeitos Sonoros (Áudio)</h3>
+          <p data-i18n="credits.audioKenney">Agradecimento especial a Kenney (kenney.nl) pelos pacotes gratuitos de efeitos sonoros Impact Sounds e Interface Sounds (licença CC0 — Domínio Público).</p>
+          <p class="credits-sub" data-i18n="credits.audioFallback">Efeitos complementares de água e reserva procedural gerados via Web Audio API.</p>
+          <a class="credits-link" href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">
+            <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M14 5h5v5M10 14L19 5M19 13v6H5V5h6"/></svg>
+            <span>kenney.nl/assets/impact-sounds</span>
+          </a>
+          <a class="credits-link" href="https://kenney.nl/assets/interface-sounds" target="_blank" rel="noopener">
+            <svg class="icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M14 5h5v5M10 14L19 5M19 13v6H5V5h6"/></svg>
+            <span>kenney.nl/assets/interface-sounds</span>
+          </a>
+        </div>
+        <div class="credits-item">
+          <h3 data-i18n="credits.engineTitle">Desenvolvimento</h3>
+          <p data-i18n="credits.engineDesc">A Random Voxel game — Motor voxel customizado em WebGL2 com texturas 8×8, física de água/areia/cascalho, 4 biomas, escadas, lajes e salvamento local via IndexedDB.</p>
+        </div>
+      </div>
+      <div class="panel-footer">
+        <button id="btn-credits-back" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span data-i18n="common.back">Voltar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud" class="hidden">
+    <!-- Top bar -->
+    <div id="hud-top-left">
+      <div id="debug-panel" class="hud-chip hidden" role="button" tabindex="0" aria-label="Alternar painel debug"></div>
+      <div id="fps-badge" class="hud-chip hidden" role="button" tabindex="0" aria-label="Alternar painel debug">60 FPS</div>
+    </div>
+
+    <div id="hud-top-right">
+      <button id="btn-hud-pause" class="hud-icon-btn" title="Pausar" aria-label="Pausar Jogo">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+      </button>
+    </div>
+
+    <!-- Pointer lock resume prompt on desktop -->
+    <div id="click-to-play" class="hidden">
+      <div class="click-to-play-pill" data-i18n="hud.clickToPlay">Clique na tela para travar o mouse e jogar</div>
+    </div>
+
+    <!-- Crosshair -->
+    <div id="crosshair"></div>
+
+    <!-- Survival Health / Break Bar -->
+    <div id="break-progress-wrap" class="hidden">
+      <div id="break-progress-bar"></div>
+    </div>
+
+    <!-- Target Block Tooltip -->
+    <div id="target-block-label" class="hidden"></div>
+
+    <!-- Bottom Hotbar & Status -->
+    <div id="hud-bottom">
+      <div id="hud-status-row">
+        <div id="survival-hearts" class="hidden"></div>
+        <div id="mode-indicator" class="hud-chip small"></div>
+      </div>
+
+      <div class="hotbar-wrapper">
+        <div id="hotbar" class="hotbar"></div>
+        <button id="btn-open-inventory" class="hotbar-inv-btn" title="Inventário (E)" aria-label="Abrir Inventário de Blocos">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="4" height="4"/><rect x="10" y="10" width="4" height="4"/><rect x="17" y="10" width="4" height="4"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls Overlay -->
+    <div id="mobile-controls" class="hidden">
+      <div id="touch-look-zone"></div>
+
+      <div id="joystick-zone">
+        <div id="joystick-base">
+          <div id="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div id="mobile-action-pad">
+        <div class="mobile-action-row">
+          <button id="mob-btn-break" class="mob-btn mob-btn-action" aria-label="Quebrar">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 19l9-9M11 4l9 9M14 7l-3 3M17 10l-3 3"/></svg>
+          </button>
+          <button id="mob-btn-place" class="mob-btn mob-btn-action" aria-label="Colocar">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+          </button>
+        </div>
+        <div class="mobile-action-row">
+          <button id="mob-btn-down" class="mob-btn mob-btn-move" aria-label="Descer">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+          </button>
+          <button id="mob-btn-jump" class="mob-btn mob-btn-move" aria-label="Pular">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREATIVE INVENTORY MODAL ==================== -->
+  <div id="screen-inventory" class="screen overlay-dim">
+    <div class="panel panel-lg inventory-panel">
+      <div class="panel-header">
+        <h2 data-i18n="inv.title">Inventário Criativo</h2>
+        <div class="inv-search-wrap">
+          <input id="inv-search" type="text" placeholder="Buscar bloco..." data-i18n-placeholder="inv.search" />
+          <button id="btn-close-inv" class="btn btn-sm btn-secondary" aria-label="Fechar Inventário">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="inv-tabs" class="inv-tabs"></div>
+      <div id="inv-grid" class="inv-grid"></div>
+
+      <div class="inv-hotbar-preview">
+        <span class="inv-hint" data-i18n="inv.hint">Clique em um bloco para colocar no slot selecionado da hotbar (ou arraste/clique no slot abaixo):</span>
+        <div id="inv-hotbar-slots" class="hotbar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE MENU OVERLAY ==================== -->
+  <div id="screen-pause" class="screen overlay-dim">
+    <div class="panel pause-panel">
+      <div class="panel-header">
+        <h2 data-i18n="pause.title">Jogo Pausado</h2>
+      </div>
+      <div class="pause-buttons">
+        <button id="btn-pause-resume" class="btn btn-primary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span data-i18n="pause.resume">Continuar Jogando</span>
+        </button>
+        <button id="btn-pause-toggle-mode" class="btn btn-secondary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>
+          <span data-i18n="pause.toggleMode">Alternar Criativo / Sobrevivência</span>
+        </button>
+        <button id="btn-pause-time" class="btn btn-secondary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
+          <span data-i18n="pause.toggleTime">Alternar Dia / Noite</span>
+        </button>
+        <button id="btn-pause-save" class="btn btn-secondary">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M5 3h11l3 3v15H5V3z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>
+          <span data-i18n="pause.save">Salvar Mundo Agora</span>
+        </button>
+        <div class="pause-row">
+          <button id="btn-pause-settings" class="btn btn-secondary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
+            <span data-i18n="menu.settings">Configurações</span>
+          </button>
+          <button id="btn-pause-controls" class="btn btn-secondary">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><rect x="2" y="6" width="20" height="12"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+            <span data-i18n="menu.controls">Controles</span>
+          </button>
+        </div>
+        <button id="btn-pause-quit" class="btn btn-danger">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span data-i18n="pause.quit">Salvar e Voltar ao Menu</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (ordered dependencies, compatible with both file:// and http://) -->
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/noise.js"></script>
+  <script defer src="js/blocks.js"></script>
+  <script defer src="js/textures.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/mesher.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/world.js"></script>
+  <script defer src="js/physics.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/mobile.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
